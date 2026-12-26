@@ -1,5 +1,7 @@
 import { LocalChat, LocalMessage, appendLocal, filterLocal } from '../model/LocalChat'
 
+import { ModelProblem, modelProblemText } from '../model/AgentModels'
+
 @Entry
 @Component
 struct Index {
@@ -14,6 +16,13 @@ struct Index {
     { id: 3, project: '个人空间', title: '阅读笔记', messages: [] }
   ]
   @State private active: LocalChat = { id: 0, project: '', title: '', messages: [] }
+  @State private showExamples: boolean = false
+  private readonly examples: ModelProblem[] = [
+    { code: 'missing', command: 'agy models' },
+    { code: 'timeout', command: 'agy models' },
+    { code: 'empty', command: 'omp models --json' },
+    { code: 'failed', command: 'omp models --json', detail: '示例：插件版本不匹配' }
+  ]
   private nextId: number = 4
   private feed: Scroller = new Scroller()
 
@@ -204,6 +213,20 @@ struct Index {
             Text('未连接  ›').fontColor(this.muted()).fontSize(15)
           }.width('100%').padding(18).backgroundColor(this.surface()).borderRadius(18)
             .onClick(() => { this.page = 'pair' })
+          Column({ space: 12 }) {
+            Row() {
+              Text('模型列表为空的原因').fontSize(16).fontColor(this.ink()).layoutWeight(1)
+              Button(this.showExamples ? '收起' : '看示例').fontSize(14)
+                .backgroundColor(this.tint()).fontColor(this.accent())
+                .onClick(() => { this.showExamples = !this.showExamples })
+            }.width('100%')
+            if (this.showExamples) {
+              Text('以下仅为示例，不是本机检测结果。').fontSize(14).fontColor(this.accent()).width('100%')
+              ForEach(this.examples, (p: ModelProblem) => {
+                Text(modelProblemText(0, false, p)).fontSize(14).fontColor(this.muted()).width('100%')
+              }, (p: ModelProblem) => p.code)
+            }
+          }.width('100%').padding(18).backgroundColor(this.surface()).borderRadius(18)
           Text('离线演示不会连接电脑或调用模型。会话和消息只保留在内存中，重启应用后会重置。')
             .fontColor(this.muted()).fontSize(14).lineHeight(23).width('100%')
         } else {
