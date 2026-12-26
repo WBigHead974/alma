@@ -1,0 +1,8 @@
+{
+  "modelVersion": "6.0.0",
+  "name": "alma-harmonyos",
+  "version": "0.1.0",
+  "description": "Unofficial HarmonyOS mobile client for Alma",
+  "license": "MIT",
+  "dependencies": {}
+}

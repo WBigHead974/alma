@@ -1,0 +1,15 @@
+.hvigor/
+.idea/
+local.properties
+node_modules/
+oh_modules/
+build/
+artifacts/
+*.hap
+*.app
+*.p12
+*.p7b
+*.cer
+*.csr
+*.jks
+.signing/
