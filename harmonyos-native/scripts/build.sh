@@ -10,9 +10,9 @@ for tool in "$TOOLS/bin/hvigorw" "$JAVA_HOME/bin/java" "$DEVECO_NODE_HOME/bin/no
   [[ -x "$tool" ]] || { printf 'Not executable: %s (set HARMONY_TOOLS and JAVA_HOME)\n' "$tool" >&2; exit 1; }
 done
 node "$TOOLS/hvigor/hvigor/node_modules/typescript/bin/tsc" --strict --target es2020 \
-  --module commonjs --outDir build/test entry/src/main/ets/model/LocalChat.ts entry/src/main/ets/model/AgentModels.ts
+  --module commonjs --outDir build/test entry/src/main/ets/model/*.ts
 # The monorepo root defaults to ESM. Make our generated CommonJS files explicit.
-for model in LocalChat AgentModels; do
+for model in LocalChat AgentModels PairingLink RelayHealth RemoteState MessageBlocks; do
   mv "build/test/$model.js" "build/test/$model.cjs"
 done
 node --test tests/*.test.cjs

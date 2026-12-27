@@ -2,11 +2,30 @@ import { LocalChat, LocalMessage, appendLocal, filterLocal } from '../model/Loca
 
 import { ModelProblem, modelProblemText } from '../model/AgentModels'
 
+import { PairingPage } from './PairingPage'
+import { RemotePage } from './RemotePage'
+import { MobileClient } from '../network/MobileClient'
+import { RemoteState } from '../model/RemoteState'
+
 @Entry
 @Component
 struct Index {
   @State private dark: boolean = false
-  @State private page: string = 'home'
+  @State private page: string = 'loading'
+  @State private remote: RemoteState = new RemoteState()
+  private client: MobileClient = new MobileClient()
+
+  aboutToAppear(): void {
+    this.client.changed = (s: RemoteState) => { this.remote = s; this.page = 'remote' }
+    this.client.unpaired = () => { this.remote = new RemoteState(); this.page = 'welcome' }
+  }
+
+  onPageShow(): void {
+    if (this.page === 'loading' || this.page === 'remote') this.client.show()
+  }
+
+  aboutToDisappear(): void { this.client.hide() }
+  @State private hideCount: number = 0
   @State private grouped: boolean = true
   @State private query: string = ''
   @State private draft: string = ''
@@ -46,7 +65,21 @@ struct Index {
     return this.dark ? '#C1B6FF' : '#5844BE'
   }
 
+  onPageHide(): void {
+    if (this.page === 'remote' || this.page === 'loading') this.client.hide()
+    this.hideCount++
+  }
+
   onBackPress(): boolean {
+    if (this.page === 'remote') {
+      if (!this.remote.activeId) return false
+      this.client.action('back', '')
+      return true
+    }
+    if (this.page === 'welcome') {
+      this.hideCount++
+      return false
+    }
     if (this.page === 'home') {
       if (this.query.length === 0) {
         return false
@@ -197,10 +230,9 @@ struct Index {
 
   @Builder
   private preferences() {
-    this.header(this.page === 'settings' ? '设置' : '配对说明')
+    this.header('设置')
     Scroll() {
       Column({ space: 14 }) {
-        if (this.page === 'settings') {
           Row() {
             Text('深色模式').fontSize(17).fontColor(this.ink())
             Blank()
@@ -208,7 +240,7 @@ struct Index {
               .onChange((value: boolean) => { this.dark = value })
           }.width('100%').padding(18).backgroundColor(this.surface()).borderRadius(18)
           Row() {
-            Text('配对说明').fontSize(17).fontColor(this.ink())
+            Text('配对电脑').fontSize(17).fontColor(this.ink())
             Blank()
             Text('未连接  ›').fontColor(this.muted()).fontSize(15)
           }.width('100%').padding(18).backgroundColor(this.surface()).borderRadius(18)
@@ -229,21 +261,22 @@ struct Index {
           }.width('100%').padding(18).backgroundColor(this.surface()).borderRadius(18)
           Text('离线演示不会连接电脑或调用模型。会话和消息只保留在内存中，重启应用后会重置。')
             .fontColor(this.muted()).fontSize(14).lineHeight(23).width('100%')
-        } else {
-          Text('连接电脑上的 Alma').fontSize(23).fontWeight(FontWeight.Bold).fontColor(this.ink()).width('100%')
-          Text('1. 在电脑上打开 Alma，进入「设置 → 远程访问」。\n\n2. 在支持配对的手机客户端中扫描电脑上显示的配对二维码。\n\n3. 核对设备信息，按提示确认连接。')
-            .fontSize(16).lineHeight(26).fontColor(this.ink()).width('100%').padding(18)
-            .backgroundColor(this.surface()).borderRadius(18)
-          Text('当前版本仅展示配对流程，不支持扫码或建立连接。').fontSize(14).lineHeight(22)
-            .fontColor(this.accent()).width('100%').padding(16).backgroundColor(this.tint()).borderRadius(16)
-        }
       }.width('100%').padding({ top: 12 })
     }.layoutWeight(1).width('100%').align(Alignment.Top)
   }
 
   build() {
     Column() {
-      if (this.page === 'home') {
+      if (this.page === 'loading') {
+        LoadingProgress().width(36).height(36)
+      } else if (this.page === 'remote') {
+        RemotePage({ state: this.remote, dark: $dark, action: (kind: string, value: string) => { this.client.action(kind, value) } })
+      } else if (this.page === 'welcome' || this.page === 'pair') {
+        PairingPage({ client: this.client,
+          dark: this.dark, fromSettings: this.page === 'pair', hideCount: this.hideCount,
+          leave: () => { this.page = this.page === 'pair' ? 'settings' : 'home' }
+        })
+      } else if (this.page === 'home') {
         this.home()
       } else if (this.page === 'chat') {
         this.chatView()

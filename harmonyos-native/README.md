@@ -1,34 +1,37 @@
 # Alma for HarmonyOS · 非官方移植
 
-这是对应 iOS 1.69 的早期 **离线交互原型**，不是可连接主机的客户端。参见[开发与上游同步计划](../docs/harmonyos-port.md)。
+0.1.0（5）以 iOS 1.69 为参照，已接入真实远程文本聊天。与 [iOS 全量功能对齐](../docs/harmonyos-port.md) 仍有差距。电脑上的 Alma 执行模型和工具调用；手机不保存模型密钥。
 
-## 本地构建
+### 第 5 号包使用说明
 
-在仓库根目录执行：
+- 长按已同步的消息可复制全文或引用回复；非生成期间可从消息创建分支、重试回复。分支返回上一级会话。只有纯文本用户消息提供编辑，避免丢附件；编辑与重试需二次确认，会改变当前对话路径并可能产生模型费用。草稿仅在会话切换时保留在进程内。
+- 原生渲染常见标题、强调、行内代码、列表、引用、代码围栏与简单表格；代码可单独复制。链接仅显示，不自动跳转。暂非完整 CommonMark 实现，不执行嵌入 HTML。
+- 2026-12-27：39 项本机测试通过，包含新增消息操作与 Markdown 回归。BRA-AL00 上从 4 覆盖升级到 5，HDC 核实安装及冷启动进入前台；用户确认免扫码进入列表、长按菜单正常。复制、引用、修改、重试及分支的实际端到端结果仍需分别验证。
 
-```bash
-bash harmonyos-native/scripts/build.sh
-```
+## 配对和使用
 
-已选工具链：Linux Command Line Tools 6.1.0.818、Hvigor 6.23.4、HarmonyOS API 23、Java 17、Python 3。可用 `HARMONY_TOOLS` 指向 `command-line-tools` 根目录，`JAVA_HOME` 指向 Java 17；脚本使用工具链内置的 Node 和 TypeScript。本阶段没有第三方应用依赖。工程没有签名配置；请勿提交证书、配对信息、用户配置及产物。
+1. 在电脑上的 Alma 打开「设置 → 远程访问」，在手机上扫码或手动粘贴链接。不要把配对链接、二维码或调试材料发到聊天、日志或工单。仅接受 HTTPS 端到端加密配对链接，支持简单自建中继子路径。
+2. 确认可信中继地址后，手机通过 WSS 完成认证、健康检查并打开 `/ws/threads`，然后才向系统 Asset Store 写入单台电脑的配对记录。设备解锁时可访问，不同步。旧版（3）仅做一次性验证，升级后要重新配对一次。
+3. 在「项目 / 最近」浏览和搜索，点项目旁的加号新建会话，或打开历史会话。点聊天标题切换模型。发送文本、停止生成均使用电脑的实时通道；发送和新建不在重连时自动重放。出现未确认提示时，先回到列表核对电脑端结果，不要立即再次发送。实际模型调用可能计费。
+4. 应用切入后台会关闭隧道，回到前台或重启会尝试重新连接。设置中可手动断开或恢复；断开不等于删除凭据。选择「忘记设备」并二次确认清除本机记录。离线演示是独立入口，与真实会话不混用。
 
-脚本先严格编译 `LocalChat.ts` 和 `AgentModels.ts` 并运行 Node 测试，再执行 Hvigor `clean` 和离线 `assembleHap`，最后核对 HAP 的 CRC、Ark 字节码、包名、版本和调试类型，并输出 SHA-256。目标文件：`harmonyos-native/entry/build/default/outputs/default/entry-default-unsigned.hap`。**未签名包不用于直接安装**。应用版本以 `AppScope/app.json5` 为准；`entry/oh-package.json5` 是 OHPM 模块版本，不是应用版本。
+## 构建和验证
 
-## 对照与验收边界
+在仓库根目录执行 `bash harmonyos-native/scripts/build.sh`。工具链：Linux Command Line Tools 6.1.0.818、Hvigor 6.23.4、HarmonyOS API 23、Java 17、Python 3。可用 `HARMONY_TOOLS` 指向 `command-line-tools` 根目录、`JAVA_HOME` 指向 Java 17。使用内置 Node 和 TypeScript，无额外应用依赖。工程不含调试签名配置，不得提交私钥、证书、描述文件、用户配置或 HAP。
 
-| iOS 参照 | 当前鸿蒙入口 | 待验或差异 |
+脚本执行模型层严格类型检查和 Node 测试、Hvigor `clean` 与离线 `assembleHap`，核对 HAP CRC、Ark 字节码、包名、版本、调试类型和 SHA-256。输出 `harmonyos-native/entry/build/default/outputs/default/entry-default-unsigned.hap`，须另行签名才能安装。应用版本以 `AppScope/app.json5` 为准。
+
+## iOS 对照与验收边界
+
+| 参照 | 鸿蒙实现 | 尚需验证或补齐 |
 | --- | --- | --- |
-| `App/RootView.swift`、`Pairing/PairingView.swift` | 离线首页 → 设置 → 配对说明 | 仅展示说明，不读取配对码；正式版未配对时应进入配对页。 |
-| `Threads/ThreadsView.swift` | 项目 / 最近、搜索、新建会话 | 内存示例；尚无 GTD、同步和列表性能验收。 |
-| `Chat/` | 发送本人文本、会话预览、返回 | 不发网络请求，无 AI 回复；关闭进程后数据重置。接网前必须换成符合上游要求的消息账本。 |
-| `Settings/SettingsView.swift` | 浅色与深色切换 | 中文首版，未做完整本地化、真机安全区和大字号验证。 |
+| `Pairing/`、`Relay/` | 扫码、粘贴、单设备安全存储、加密隧道、超时、退避重连 | 弱网、前后台切换、忘记设备、局域网直连与多主机 |
+| `Threads/` | 真实项目分组、搜索、最近会话、项目内新建 | GTD、批量操作、超长列表性能与手势 |
+| `Chat/`、`Networking/ThreadSocket.swift` | 分页、流式文本、消息去重、选择模型、停止、代码与简单表格 | 完整 Markdown、附件、语音、工具审批及跨设备冲突回归 |
+| `Settings/`、`Agents/` | 连接管理、浅深色；离线演示含模型错误示例 | 完整设置、herdr、远程桌面、终端、通知、平板及本地化 |
 
-人工验收：先搜索不存在的内容并清空，再从「工作」新建，连续发送两条相同消息；返回后检查项目归属、最近排序和搜索正文。切换深色，查看配对说明，然后逐级返回。实机或模拟器上实际完成这些操作前，不把它们标为通过。
-
-## 增量适配记录
-
-0.1.0 (2) · 上游 `7b68edf3d..c1492937c`：按 iOS `AgentLaunch.swift` 适配未安装、超时、空列表及出错说明；正在加载、已有模型或缺少有效诊断时不显示错误。设置中可展开离线示例，命令仅作文本展示。尚无真实 Agent 模型页和网络接入，WSL 环境处理由主机负责。Windows 快捷方式、路径修复无需在鸿蒙端重写。
+2026-12-27：29 项本机测试通过，包含官方会话应答器与 Node 加密替身的 300 帧互通、模拟控制器收发与恢复、过期快照、消息去重和分页。它们不代替手机上的安全存储和网络实测。BRA-AL00（HarmonyOS 7）已从构建 3 覆盖安装到 4 并验证启动；用户反馈已看到真实列表并正常收发。未核对私人会话内容。冷启动免扫码的后续确认见上方第 5 号包记录。
 
 ## 维护
 
-从仓库根目录运行 `python3 scripts/harmonyos-changes.py` 可离线检查当前本地 `upstream/main` 与鸿蒙已集成基线之间的变更。该命令本身不联网、不合并、不推送。`rebuild` 要求审查、适配并重建；`review` 不是跳过构建的许可。每日任务由维护者本机的 Alma 调度，不随仓库克隆自动安装。
+仓库根目录的 `python3 scripts/harmonyos-changes.py` 离线对比本地 `upstream/main` 与已集成基线，不联网、合并或推送。`rebuild` 要求审查、适配并重建；`review` 不代表可以跳过构建。日检由维护者本机的 Alma 调度，工作树未提交时暂停。
